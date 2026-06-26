@@ -15,6 +15,7 @@
 
 import torch
 import torch.nn as nn
+from torch.utils._python_dispatch import TorchDispatchMode
 from transformers import AutoTokenizer
 
 from .utils import generate_transformer_input
@@ -25,11 +26,24 @@ from .estimate import create_empty_model
 from .calculate_pipline import CalFlopsPipline
 
 
+class _MetaTensorItemFixMode(TorchDispatchMode):
+    """Catches RuntimeError from Tensor.item() on meta tensors and returns a safe default."""
+
+    def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+        kwargs = kwargs or {}
+        try:
+            return func(*args, **kwargs)
+        except RuntimeError as e:
+            if "meta tensors" in str(e):
+                return 1
+            raise
+
+
 def calculate_flops_hf(model_name,
                        empty_model=None,
                        input_shape=None,
                        trust_remote_code=True,
-                       access_token="",
+                       access_token=None,
                        forward_mode="forward",
                        include_backPropagation=False,
                        compute_bp_factor=2.0,
@@ -90,7 +104,8 @@ def calculate_flops_hf(model_name,
     
     calculate_flops_pipline = CalFlopsPipline(model=empty_model,
                                               include_backPropagation=include_backPropagation,
-                                              compute_bp_factor=compute_bp_factor)
+                                              compute_bp_factor=compute_bp_factor,
+                                              is_sparse=False)
     calculate_flops_pipline.start_flops_calculate(ignore_list=ignore_modules)
 
     if input_shape is not None:
@@ -109,10 +124,11 @@ def calculate_flops_hf(model_name,
         kwargs[key] = value.to(device)
     
     try:
-        if forward_mode == 'forward':
-            _ = empty_model(**kwargs)
-        if forward_mode == 'generate':
-            _ = empty_model.generate(**kwargs)
+        with _MetaTensorItemFixMode():
+            if forward_mode == 'forward':
+                _ = empty_model(**kwargs)
+            if forward_mode == 'generate':
+                _ = empty_model.generate(**kwargs)
     except Exception as e:
         ErrorInformation = """The model:%s meet a problem in forwarding, perhaps because the model:%s cannot be deduced on meta device. 
         You can downloaded complete model parameters in locally from huggingface platform, and then using another function:calflops.calculate_flops(model, tokenizer) to calculate FLOPs on the gpu device.\n

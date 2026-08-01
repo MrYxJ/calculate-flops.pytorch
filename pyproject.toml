@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calflops"
+version = "0.3.0.dev0"
+dependencies = ["torch", "transformers", "accelerate", "huggingface_hub"]
+
+[tool.setuptools.packages.find]
+include = ["calflops*"]

@@ -113,10 +113,10 @@ def generate_transformer_input(model_tokenizer, input_shape, device):
 
     inp_seq = ""
     for _ in range(input_shape[0]):
-        inputs = model_tokenizer.encode_plus(
+        inputs = model_tokenizer(
             inp_seq,
             add_special_tokens=True,
-            truncation_strategy='longest_first',
+            truncation='longest_first',
         )
         origin_length = len(inputs["input_ids"])
         padding_length = max_length - origin_length

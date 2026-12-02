@@ -80,6 +80,15 @@ def _pool_flops_compute(input,
     return input.numel(), 0
 
 
+def _normalize_conv_param(param, length):
+    """Normalize a conv parameter to a tuple of length `length`."""
+    if isinstance(param, (tuple, list)):
+        if len(param) == 1 and length > 1:
+            return tuple(param) * length
+        return tuple(param)
+    return (param, ) * length
+
+
 def _conv_flops_compute(input, weight, bias=None, stride=1, padding=0, dilation=1, groups=1):
     assert weight.shape[1] * groups == input.shape[1]
 
@@ -91,8 +100,8 @@ def _conv_flops_compute(input, weight, bias=None, stride=1, padding=0, dilation=
 
     length = len(input_dims)
 
-    strides = stride if type(stride) is tuple else (stride, ) * length
-    dilations = dilation if type(dilation) is tuple else (dilation, ) * length
+    strides = _normalize_conv_param(stride, length)
+    dilations = _normalize_conv_param(dilation, length)
     if isinstance(padding, str):
         if padding == 'valid':
             paddings = (0, ) * length
@@ -101,10 +110,8 @@ def _conv_flops_compute(input, weight, bias=None, stride=1, padding=0, dilation=
             for d, k in zip(dilations, kernel_dims):
                 total_padding = d * (k - 1)
                 paddings += (total_padding // 2, )
-    elif isinstance(padding, tuple):
-        paddings = padding
     else:
-        paddings = (padding, ) * length
+        paddings = _normalize_conv_param(padding, length)
 
     output_dims = []
     for idx, input_dim in enumerate(input_dims):
@@ -142,10 +149,10 @@ def _conv_trans_flops_compute(
     input_dims = list(input.shape[2:])
 
     length = len(input_dims)
-     
-    paddings = padding if type(padding) is tuple else (padding, ) * length
-    strides = stride if type(stride) is tuple else (stride, ) * length
-    dilations = dilation if type(dilation) is tuple else (dilation, ) * length
+
+    paddings = _normalize_conv_param(padding, length)
+    strides = _normalize_conv_param(stride, length)
+    dilations = _normalize_conv_param(dilation, length)
 
     output_dims = []
     for idx, input_dim in enumerate(input_dims):
